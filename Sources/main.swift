@@ -70,6 +70,10 @@ final class BreakView: NSView {
 
         // Countdown is on screen from the very start (quick fade-in).
         let appear = min(1, t / 0.4)
+        // Text contrasts with whatever is behind it: white while the screen is
+        // dark, black while it is clear (switches along with each pulse).
+        let darkness = pulseDim * (1 - settled) + T.dimLevel * settled
+        let ink = min(1, max(0, (darkness - 0.2) / 0.2))   // 0 = black text, 1 = white text
         let textAlpha = appear * endFade * visibility
         let small = max(20, bounds.height / 30)
         let left = max(1, Int(ceil(total - t)))
@@ -82,7 +86,7 @@ final class BreakView: NSView {
         let textShadow = NSShadow()
         textShadow.shadowBlurRadius = 12
         textShadow.shadowOffset = .zero
-        textShadow.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.7 * textAlpha)
+        textShadow.shadowColor = NSColor(calibratedWhite: 1 - ink, alpha: 0.7 * textAlpha)
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         style.paragraphSpacing = small * 0.5
@@ -90,7 +94,7 @@ final class BreakView: NSView {
         for (i, (text, size, weight, strength)) in lines.enumerated() {
             str.append(NSAttributedString(string: text + (i < lines.count - 1 ? "\n" : ""), attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight),
-                .foregroundColor: NSColor(calibratedWhite: 1, alpha: textAlpha * strength),
+                .foregroundColor: NSColor(calibratedWhite: ink, alpha: textAlpha * strength),
                 .paragraphStyle: style,
                 .shadow: textShadow,   // keeps the numbers readable over bright windows
             ]))
