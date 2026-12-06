@@ -18,15 +18,9 @@ It follows the well-known **20-20-20 rule**: every 20 minutes, look at something
 
 ## Why I built this
 
-My vision started swinging. Some weeks the screen was sharp, other weeks the same screen looked like it had been left out in the rain, and I was back at my optometrist often enough that it stopped feeling like a checkup and started feeling like a subscription.
+My vision was swinging all over the place, and I kept ending up back at my optometrist. He said the main culprit was staring at a screen too long without a break. His advice was the 20-20-20 rule: every 20 minutes, stop and look at something about 20 feet away for 20 seconds.
 
-He didn't blame bad luck. He blamed the screen, or more precisely, my habit of staring at one for hours straight. His fix was the 20-20-20 rule: every 20 minutes, look at something about 20 feet away for 20 seconds.
-
-The rule is easy. Remembering it is the hard part. Nobody deep in a task checks the clock to see whether it's time to go look at a wall. So I vibe-coded a reminder that doesn't ask. Every 20 minutes the screen dims, a countdown appears, and for 20 seconds the most interesting thing in the room is whatever's on the far side of it.
-
-It took one evening, one Swift file, and more opinions about fade timing than I knew I had.
-
-Doctor's orders, automated.
+Easy rule. I never remembered to do it. When I'm working I'm not watching the clock, so I vibe-coded this app to remind me. Every 20 minutes the screen dims and counts down 20 seconds, and I look at something far away until it goes away.
 
 ---
 
