@@ -15,7 +15,7 @@ enum Settings {
         set { d.set(newValue, forKey: "intervalMinutes") }
     }
 
-    /// Whole break: 3 s pulse + countdown, 20 s total (the "20-20-20" eye rule).
+    /// Whole break: 3 quick flashes + countdown, 20 s total (the "20-20-20" eye rule).
     static var breakSeconds: Int {
         get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 20 }
         set { d.set(newValue, forKey: "breakSeconds") }
@@ -31,16 +31,16 @@ enum Settings {
 
 /// Timeline of one break:
 ///   0 s        the rest countdown rises into view and stays for the whole break
-///   0 to 3 s   the screen quickly dims and brightens again, 2.5 times a second
-///              (smooth, just under the 3-per-second seizure guideline)
-///   3 to 4 s   settles into a steady dim
-///   4 s to end countdown continues, then a gentle fade back to normal
+///   0 to 1.2 s the screen flashes dark 3 times (2.5 per second, under the
+///              3-per-second seizure guideline)
+///   then       fades into a steady dim
+///   to the end countdown continues, then a gentle fade back to normal
 /// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
-    static let pulseSeconds = 3.0
-    static let pulsePeriod = 0.4   // 2.5 pulses per second, just under the 3-per-second limit
+    static let pulseSeconds = 1.2   // 3 flashes
+    static let pulsePeriod = 0.4   // one flash every 0.4 s (2.5 per second, under the 3-per-second limit)
     static let pulseDeepest = 0.55       // darkest point of each breath
-    static let settleSeconds = 1.0
+    static let settleSeconds = 0.5
     static let dimLevel = 0.75           // steady dim behind the countdown
     static let fadeOutSeconds = 0.6      // normal ending
     static let quickFadeSeconds = 0.25   // when you move the mouse
@@ -59,8 +59,9 @@ final class BreakView: NSView {
 
         // 0 while pulsing, rising to 1 as it settles into the steady dim.
         let settled = min(1, max(0, (t - T.pulseSeconds) / T.settleSeconds))
-        // Breathing dim: starts clear, dims, clears, dims, ... (cosine wave)
-        let breath = (1 - cos(2 * Double.pi * min(t, T.pulseSeconds) / T.pulsePeriod)) / 2
+        // Three crisp dark flashes: dark for the first half of each period.
+        let phase = (t / T.pulsePeriod).truncatingRemainder(dividingBy: 1)
+        let breath = t < T.pulseSeconds && phase < 0.5 ? 1.0 : 0.0
         let pulseDim = T.pulseDeepest * breath
         let endFade = min(1, max(0, (total - t) / T.fadeOutSeconds))
         let alpha = (pulseDim * (1 - settled) + T.dimLevel * settled) * endFade * visibility

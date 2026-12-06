@@ -1,6 +1,6 @@
 # Eye Rescue 👁
 
-A tiny, free Mac menu bar app that reminds you to rest your eyes. Every 20 minutes it quickly pulses your whole screen dark (every display, even over full-screen apps) for 3 seconds, with a 20-second rest countdown on screen from the start, so you stop and focus on something far away. Move the mouse and it fades away right away.
+A tiny, free Mac menu bar app that reminds you to rest your eyes. Every 20 minutes it flashes your whole screen dark 3 times (every display, even over full-screen apps), then dims it, with a 20-second rest countdown on screen from the start, so you stop and focus on something far away. Move the mouse and it fades away right away.
 
 It never blocks your mouse or keyboard, has no internet access, and collects nothing. See [SECURITY.md](SECURITY.md).
 
@@ -33,7 +33,7 @@ Look for the **eye icon with minutes left** (for example `👁 17m`) at the top 
 
 When you lock your screen or your Mac sleeps, the countdown starts over when you come back, since you were already away.
 
-**Seizure-aware.** The pulse only darkens the screen (it never gets brighter than it already is), changes smoothly rather than flickering, and runs at 2.5 pulses per second, just under the three-per-second limit in accessibility guidelines.
+**Seizure-aware.** The flashes only darken the screen (it never gets brighter than it already is), there are just 3 of them, and they run at 2.5 per second, under the three-per-second limit in accessibility guidelines.
 
 **Need to skip a break?** Just move the mouse. The countdown fades out in a quarter of a second and the next break is scheduled as usual. Eye Rescue only reads where the pointer is; it never sees clicks or typing and needs no special permission for this.
 
