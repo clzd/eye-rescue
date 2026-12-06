@@ -31,14 +31,14 @@ enum Settings {
 
 /// Timeline of one break:
 ///   0 s        the rest countdown rises into view and stays for the whole break
-///   0 to 5 s   the screen dims and brightens again, five times (one smooth
-///              breath per second, below the 3-per-second seizure guideline)
+///   0 to 5 s   the screen quickly dims and brightens again, 2.5 times a second
+///              (smooth, just under the 3-per-second seizure guideline)
 ///   5 to 6 s   settles into a steady dim
 ///   6 s to end countdown continues, then a gentle fade back to normal
 /// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
     static let pulseSeconds = 5.0
-    static let pulsePeriod = 1.0
+    static let pulsePeriod = 0.4   // 2.5 pulses per second, just under the 3-per-second limit
     static let pulseDeepest = 0.55       // darkest point of each breath
     static let settleSeconds = 1.0
     static let dimLevel = 0.75           // steady dim behind the countdown
