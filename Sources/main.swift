@@ -1,6 +1,6 @@
 // Eye Rescue: a tiny menu bar app that reminds you to rest your eyes.
-// Every 20 minutes (by default) it slowly dims the screen in and out for 5 seconds,
-// then shows a rest countdown for the rest of a 15-second break. Move the mouse to skip.
+// Every 20 minutes (by default) it eases the screen into a dim and shows a 20-second
+// rest countdown. Give the mouse a quick shake to skip.
 
 import AppKit
 import ServiceManagement
@@ -34,14 +34,57 @@ enum Settings {
 ///              countdown rises into view
 ///   then       steady dim with the countdown
 ///   last 0.68 s eases back out to normal
-/// Moving the mouse at any point ends the break with a quick eased fade.
+/// Shaking the mouse (a quick back-and-forth) ends the break with a quick eased fade.
+/// Ordinary small movements are ignored.
 enum BreakTimeline {
     static let easeInSeconds = 0.4     // fade in
     static let easeOutSeconds = 0.68   // fade out
     static let dimLevel = 0.75           // steady dim behind the countdown
-    static let quickFadeSeconds = 0.3    // when you move the mouse
+    static let quickFadeSeconds = 0.3    // when you shake the mouse
     static let mouseGraceSeconds = 0.75  // ignore the mouse right at the start
-    static let mouseThreshold = 12.0     // points the pointer must move
+}
+
+/// Spots a deliberate mouse shake: the pointer has to change direction several times,
+/// travelling a real distance each way, within a short window. A nudge or a slow drift
+/// never counts.
+struct ShakeDetector {
+    static let minStroke = 40.0      // points each back-or-forth stroke must travel
+    static let turnsNeeded = 3       // direction changes, roughly "a shake or two"
+    static let windowSeconds = 1.2   // all of them within this long
+
+    private struct Axis {
+        var last: Double
+        var dir = 0                  // -1, 0 or +1
+        var stroke = 0.0             // distance travelled in the current direction
+        var turns: [Date] = []
+
+        mutating func add(_ v: Double, at now: Date) {
+            let d = v - last
+            last = v
+            guard abs(d) > 0.5 else { return }
+            let newDir = d > 0 ? 1 : -1
+            if newDir == dir {
+                stroke += abs(d)
+            } else {
+                if dir != 0, stroke >= ShakeDetector.minStroke { turns.append(now) }
+                dir = newDir
+                stroke = abs(d)
+            }
+            turns.removeAll { now.timeIntervalSince($0) > ShakeDetector.windowSeconds }
+        }
+        var shaken: Bool { turns.count >= ShakeDetector.turnsNeeded }
+    }
+
+    private var x: Axis
+    private var y: Axis
+    init(start: NSPoint) { x = Axis(last: start.x); y = Axis(last: start.y) }
+
+    /// Feed the current pointer position; returns true once a shake is seen.
+    mutating func add(_ p: NSPoint, at now: Date) -> Bool {
+        x.add(p.x, at: now)
+        y.add(p.y, at: now)
+        return x.shaken || y.shaken
+    }
 }
 
 /// Smooth ease-in-out curve: 0 -> 1 with gentle start and finish.
@@ -76,7 +119,7 @@ final class BreakView: NSView {
             ("Rest your eyes", small * 1.5, .semibold, 1.0),
             ("\(left)", small * 4.5, .ultraLight, 1.0),
             ("Look at something far away", small, .regular, 0.85),
-            ("Move the mouse to skip", small * 0.75, .regular, 0.5),
+            ("Shake the mouse to skip", small * 0.75, .regular, 0.5),
         ]
         let textShadow = NSShadow()
         textShadow.shadowBlurRadius = 12
@@ -138,7 +181,8 @@ final class BreakController {
 
         let T = BreakTimeline.self
         let begin = Date()
-        let startMouse = NSEvent.mouseLocation   // read-only pointer position; needs no permission
+        // Read-only pointer position; needs no permission.
+        var shake = ShakeDetector(start: NSEvent.mouseLocation)
         var skippedAt: Date? = nil
 
         // 30 updates a second keeps the fades smooth.
@@ -147,10 +191,14 @@ final class BreakController {
             let now = Date()
             let elapsed = now.timeIntervalSince(begin)
 
-            // Mouse moved? Fade out quickly.
-            if skippedAt == nil, elapsed > T.mouseGraceSeconds {
+            // Mouse shaken? Fade out quickly.
+            if skippedAt == nil {
                 let m = NSEvent.mouseLocation
-                if hypot(m.x - startMouse.x, m.y - startMouse.y) > T.mouseThreshold { skippedAt = now }
+                if elapsed <= T.mouseGraceSeconds {
+                    shake = ShakeDetector(start: m)   // ignore anything at the very start
+                } else if shake.add(m, at: now) {
+                    skippedAt = now
+                }
             }
             var visibility = 1.0
             if let s = skippedAt {

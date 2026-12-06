@@ -2,7 +2,7 @@
 
 A tiny, free Mac menu bar app that reminds you to rest your eyes.
 
-Every 20 minutes, Eye Rescue gently dims your whole screen and shows a 20-second countdown: **"Rest your eyes. Look at something far away."** When the countdown ends, the screen eases back to normal. Move the mouse at any time and it gets out of your way instantly.
+Every 20 minutes, Eye Rescue gently dims your whole screen and shows a 20-second countdown: **"Rest your eyes. Look at something far away."** When the countdown ends, the screen eases back to normal. Give the mouse a quick shake at any time and it gets out of your way.
 
 It follows the well-known **20-20-20 rule**: every 20 minutes, look at something about 20 feet away for 20 seconds.
 
@@ -79,7 +79,7 @@ Look for the **eye icon with the minutes left** (for example `👁 17m`) near th
 
 **What a break looks like.** The screen dims smoothly in under half a second, the countdown slides up into the middle of the screen, and when it reaches zero the screen eases back to normal. There is no flashing or flickering, so it's comfortable for sensitive eyes and safe for people with photosensitivity.
 
-**Skipping a break.** Just move the mouse. The dim fades away in a fraction of a second and the next break is scheduled as usual.
+**Skipping a break.** Give the mouse a quick shake, back and forth a couple of times. The dim fades away in a fraction of a second and the next break is scheduled as usual. Small, ordinary movements don't count, so bumping the mouse won't end a break by accident.
 
 **Stepping away.** When you lock your screen or your Mac goes to sleep, you're already resting your eyes, so the countdown starts fresh when you come back.
 
@@ -141,7 +141,7 @@ Eye Rescue is a native macOS app written in **Swift** with Apple's **AppKit** fr
 - **Timer**: counts down to the next break. It pauses when you choose Pause, and restarts when your Mac wakes from sleep or you unlock the screen (it listens for macOS's sleep, wake, lock and unlock notifications).
 - **The dim overlay**: one borderless, see-through window per display, placed at the highest window level macOS allows (the "shielding" level), so it appears above everything, including full-screen apps and the menu bar. It's set to ignore all mouse and keyboard input, so it can never block you.
 - **Animation**: the overlay redraws 30 times a second. The dim and the countdown text use a smooth ease-in-out curve, so changes in brightness are gradual rather than sudden.
-- **Mouse skip**: during a break, the app compares the pointer position to where it started. If it moves more than a few points, the overlay fades out quickly.
+- **Shake to skip**: during a break, the app watches the pointer position about 30 times a second. If the pointer changes direction three times within 1.2 seconds, travelling at least 40 points each way, that counts as a shake and the overlay fades out quickly. Slow drifts and small bumps are ignored.
 - **Settings**: saved with `UserDefaults` inside the app's sandbox.
 - **Launch at login**: uses Apple's modern `SMAppService` API, and only after you agree.
 - **One copy at a time**: if Eye Rescue is already running, a second copy quits immediately, so you never get two icons or double breaks.
