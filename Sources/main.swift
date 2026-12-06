@@ -30,14 +30,14 @@ enum Settings {
 // MARK: - The break overlay
 
 /// Timeline of one break (no flashing at all):
-///   0 to 0.64 s the screen eases into a dim (smooth ease-in-out) while the rest
+///   0 to 0.5 s the screen eases into a dim (smooth ease-in-out) while the rest
 ///              countdown rises into view
 ///   then       steady dim with the countdown
-///   last 0.85 s eases back out to normal
+///   last 0.68 s eases back out to normal
 /// Moving the mouse at any point ends the break with a quick eased fade.
 enum BreakTimeline {
-    static let easeInSeconds = 0.64    // fade in (25% quicker than the fade out)
-    static let easeOutSeconds = 0.85   // fade out
+    static let easeInSeconds = 0.5     // fade in
+    static let easeOutSeconds = 0.68   // fade out
     static let dimLevel = 0.75           // steady dim behind the countdown
     static let quickFadeSeconds = 0.3    // when you move the mouse
     static let mouseGraceSeconds = 0.75  // ignore the mouse right at the start
