@@ -1,6 +1,6 @@
 // Eye Rescue: a tiny menu bar app that reminds you to rest your eyes.
-// Every 20 minutes (by default) it gently pulses the screen for 5 seconds, then
-// dims it and counts down the rest of a 15-second break.
+// Every 20 minutes (by default) it slowly dims the screen in and out for 5 seconds,
+// then shows a rest countdown for the rest of a 15-second break. Move the mouse to skip.
 
 import AppKit
 import ServiceManagement
@@ -30,68 +30,63 @@ enum Settings {
 // MARK: - The break overlay
 
 /// Timeline of one break:
-///   0 to 5 s   slow, soft pulse (one gentle swell every 2.5 s, i.e. 0.4 per second;
-///              seizure guidance is to stay under 3 flashes per second)
-///   5 to 6 s   smooth fade into a dimmed screen
-///   6 s to end dimmed screen with a countdown, fading out over the last half second
+///   0 to 5 s   the screen slowly dims and brightens again, twice (one smooth
+///              breath every 2.5 s, far below the 3-per-second seizure guideline)
+///   5 to 6 s   settles into a steady dim while a rest countdown fades in
+///   6 s to end countdown, then a gentle fade back to normal
+/// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
     static let pulseSeconds = 5.0
     static let pulsePeriod = 2.5
-    static let blendSeconds = 1.0
-    static let fadeOutSeconds = 0.5
-    static let pulseLow = 0.06, pulseHigh = 0.32   // soft white overlay strength
-    static let dimLevel = 0.78                      // dark overlay strength
+    static let pulseDeepest = 0.55       // darkest point of each breath
+    static let settleSeconds = 1.0
+    static let dimLevel = 0.75           // steady dim behind the countdown
+    static let fadeOutSeconds = 0.6      // normal ending
+    static let quickFadeSeconds = 0.25   // when you move the mouse
+    static let mouseGraceSeconds = 0.75  // ignore the mouse right at the start
+    static let mouseThreshold = 12.0     // points the pointer must move
 }
 
 final class BreakView: NSView {
     var elapsed: Double = 0
     var total: Double = 15
+    var visibility: Double = 1   // 1 = fully shown, 0 = gone (used for fading out)
 
     override func draw(_ dirtyRect: NSRect) {
         let T = BreakTimeline.self
         let t = elapsed
 
-        // How "dimmed" we are: 0 during the pulse, 1 once fully dimmed.
-        let dim = min(1, max(0, (t - T.pulseSeconds) / T.blendSeconds))
-        // Gentle swell, starting from nothing (cosine wave).
-        let wave = (1 - cos(2 * Double.pi * min(t, T.pulseSeconds) / T.pulsePeriod)) / 2
-        let pulseAlpha = T.pulseLow + (T.pulseHigh - T.pulseLow) * wave
-        let fade = min(1, max(0, (total - t) / T.fadeOutSeconds))   // 1 until the last half second
+        // 0 while pulsing, rising to 1 as it settles into the steady dim.
+        let settled = min(1, max(0, (t - T.pulseSeconds) / T.settleSeconds))
+        // Breathing dim: starts clear, dims, clears, dims, ... (cosine wave)
+        let breath = (1 - cos(2 * Double.pi * min(t, T.pulseSeconds) / T.pulsePeriod)) / 2
+        let pulseDim = T.pulseDeepest * breath
+        let endFade = min(1, max(0, (total - t) / T.fadeOutSeconds))
+        let alpha = (pulseDim * (1 - settled) + T.dimLevel * settled) * endFade * visibility
 
-        // Soft white for the pulse, cross-fading into dark grey for the dim phase.
-        let white = 1 - dim * 0.92
-        let alpha = (pulseAlpha * (1 - dim) + T.dimLevel * dim) * fade
-        NSColor(calibratedWhite: white, alpha: alpha).setFill()
+        NSColor(calibratedWhite: 0, alpha: alpha).setFill()
         bounds.fill()
 
-        // Words: gentle reminder during the pulse, countdown when dimmed.
-        let textAlpha = (0.55 + 0.45 * dim) * fade
-        let textColor = dim > 0.5 ? NSColor(calibratedWhite: 1, alpha: textAlpha)
-                                  : NSColor(calibratedWhite: 0.1, alpha: textAlpha)
-        let shadow = NSShadow()
-        shadow.shadowBlurRadius = 8
-        shadow.shadowColor = dim > 0.5 ? NSColor(calibratedWhite: 0, alpha: 0.5)
-                                       : NSColor(calibratedWhite: 1, alpha: 0.8)
-
-        let small = max(22, bounds.height / 26)
-        var lines: [(String, CGFloat, NSFont.Weight)] = [("Time to rest your eyes", small * 1.3, .semibold)]
-        if t >= T.pulseSeconds {
-            let left = max(1, Int(ceil(total - t)))
-            lines = [("Look away from the screen", small * 1.2, .semibold),
-                     ("\(left)", small * 4, .light),
-                     ("Focus on something far away", small, .regular)]
-        }
-
+        // Countdown only appears once the pulsing is done.
+        guard settled > 0 else { return }
+        let textAlpha = settled * endFade * visibility
+        let small = max(20, bounds.height / 30)
+        let left = max(1, Int(ceil(total - max(t, T.pulseSeconds))))
+        let lines: [(String, CGFloat, NSFont.Weight, Double)] = [
+            ("Rest your eyes", small * 1.5, .semibold, 1.0),
+            ("\(left)", small * 4.5, .ultraLight, 1.0),
+            ("Look at something far away", small, .regular, 0.85),
+            ("Move the mouse to skip", small * 0.75, .regular, 0.5),
+        ]
         let style = NSMutableParagraphStyle()
         style.alignment = .center
-        style.paragraphSpacing = small * 0.4
+        style.paragraphSpacing = small * 0.5
         let str = NSMutableAttributedString()
-        for (i, (text, size, weight)) in lines.enumerated() {
+        for (i, (text, size, weight, strength)) in lines.enumerated() {
             str.append(NSAttributedString(string: text + (i < lines.count - 1 ? "\n" : ""), attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight),
-                .foregroundColor: textColor,
+                .foregroundColor: NSColor(calibratedWhite: 1, alpha: textAlpha * strength),
                 .paragraphStyle: style,
-                .shadow: shadow,
             ]))
         }
         let width = bounds.width * 0.9
@@ -133,17 +128,33 @@ final class BreakController {
             views.append(v)
         }
 
+        let T = BreakTimeline.self
         let begin = Date()
-        // 30 updates a second keeps the pulse and fades smooth.
+        let startMouse = NSEvent.mouseLocation   // read-only pointer position; needs no permission
+        var skippedAt: Date? = nil
+
+        // 30 updates a second keeps the breathing and fades smooth.
         let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             guard let self else { return }
-            let elapsed = Date().timeIntervalSince(begin)
-            if elapsed >= seconds {
+            let now = Date()
+            let elapsed = now.timeIntervalSince(begin)
+
+            // Mouse moved? Fade out quickly.
+            if skippedAt == nil, elapsed > T.mouseGraceSeconds {
+                let m = NSEvent.mouseLocation
+                if hypot(m.x - startMouse.x, m.y - startMouse.y) > T.mouseThreshold { skippedAt = now }
+            }
+            var visibility = 1.0
+            if let s = skippedAt {
+                visibility = max(0, 1 - now.timeIntervalSince(s) / T.quickFadeSeconds)
+            }
+
+            if elapsed >= seconds || visibility <= 0 {
                 self.stop()
                 completion()
                 return
             }
-            self.views.forEach { $0.elapsed = elapsed; $0.display() }
+            self.views.forEach { $0.elapsed = elapsed; $0.visibility = visibility; $0.display() }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
