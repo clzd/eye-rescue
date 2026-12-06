@@ -16,8 +16,23 @@ It follows the well-known **20-20-20 rule**: every 20 minutes, look at something
 
 ---
 
+## Why I built this
+
+My vision started swinging. Some weeks the screen was sharp, other weeks the same screen looked like it had been left out in the rain, and I was back at my optometrist often enough that it stopped feeling like a checkup and started feeling like a subscription.
+
+He didn't blame bad luck. He blamed the screen, or more precisely, my habit of staring at one for hours straight. His fix was the 20-20-20 rule: every 20 minutes, look at something about 20 feet away for 20 seconds.
+
+The rule is easy. Remembering it is the hard part. Nobody deep in a task checks the clock to see whether it's time to go look at a wall. So I vibe-coded a reminder that doesn't ask. Every 20 minutes the screen dims, a countdown appears, and for 20 seconds the most interesting thing in the room is whatever's on the far side of it.
+
+It took one evening, one Swift file, and more opinions about fade timing than I knew I had.
+
+Doctor's orders, automated.
+
+---
+
 ## Contents
 
+- [Why I built this](#why-i-built-this)
 - [Install](#install-about-2-minutes)
 - [Using it](#using-it)
 - [Security and privacy](#security-and-privacy)
