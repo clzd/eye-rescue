@@ -1,6 +1,6 @@
 # Eye Rescue 👁
 
-A tiny, free Mac menu bar app that reminds you to rest your eyes. Every 20 minutes it briefly flashes your whole screen (every display, even over full-screen apps) with the message **"Look away from the screen"**, so you stop and focus on something far away for a bit.
+A tiny, free Mac menu bar app that reminds you to rest your eyes. Every 20 minutes it gently pulses your whole screen (every display, even over full-screen apps) for 5 seconds, then dims it and counts down the rest of a 15-second break, so you stop and focus on something far away.
 
 It never blocks your mouse or keyboard, has no internet access, and collects nothing. See [SECURITY.md](SECURITY.md).
 
@@ -25,16 +25,15 @@ Look for the **eye icon with minutes left** (for example `👁 17m`) at the top 
 | Menu item | What it does |
 |---|---|
 | Pause / Resume | Stop reminders for a while (the icon shows a crossed-out eye) |
-| Flash Now (test) | See what the reminder looks like |
+| Take a Break Now | Start a break right away (also a good way to preview it) |
 | Restart Countdown | Start a fresh interval |
 | Remind Me Every | 10 to 60 minutes (default 20) |
-| Flash For | 2 to 10 seconds (default 3) |
-| Gentle Mode (no flashing) | Shows a steady overlay instead of flashing |
+| Break Length | 15 to 60 seconds (default 15) |
 | Open at Login | Start automatically when you log in |
 
 When you lock your screen or your Mac sleeps, the countdown starts over when you come back, since you were already away.
 
-**Sensitive to flashing light?** The flash changes twice per second, below the three-per-second limit in accessibility guidelines, but turn on **Gentle Mode** if flashing bothers you.
+**Seizure-friendly by design.** There is no flashing. The pulse is a slow, soft swell (one every 2.5 seconds, far below the three-per-second limit in accessibility guidelines), and every change in brightness fades smoothly.
 
 **Can't see the eye icon?** A crowded menu bar can hide it. Check System Settings → Menu Bar, or quit a few other menu bar apps.
 

@@ -1,6 +1,6 @@
-// Eye Rescue: a tiny menu bar app that flashes every screen for a few seconds
-// at a set interval (default: every 20 minutes for 3 seconds) as a reminder to
-// look away from the screen.
+// Eye Rescue: a tiny menu bar app that reminds you to rest your eyes.
+// Every 20 minutes (by default) it gently pulses the screen for 5 seconds, then
+// dims it and counts down the rest of a 15-second break.
 
 import AppKit
 import ServiceManagement
@@ -15,16 +15,10 @@ enum Settings {
         set { d.set(newValue, forKey: "intervalMinutes") }
     }
 
-    static var flashSeconds: Int {
-        get { let v = d.integer(forKey: "flashSeconds"); return v > 0 ? v : 3 }
-        set { d.set(newValue, forKey: "flashSeconds") }
-    }
-
-    /// When true the screen shows a steady overlay instead of flashing
-    /// (for anyone sensitive to flashing light).
-    static var steady: Bool {
-        get { d.bool(forKey: "steady") }
-        set { d.set(newValue, forKey: "steady") }
+    /// Whole break: 5 s gentle pulse + countdown for the rest.
+    static var breakSeconds: Int {
+        get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 15 }
+        set { d.set(newValue, forKey: "breakSeconds") }
     }
 
     static var hasLaunchedBefore: Bool {
@@ -33,45 +27,91 @@ enum Settings {
     }
 }
 
-// MARK: - The full-screen flash
+// MARK: - The break overlay
 
-final class FlashView: NSView {
-    var bright = true { didSet { needsDisplay = true } }
+/// Timeline of one break:
+///   0 to 5 s   slow, soft pulse (one gentle swell every 2.5 s, i.e. 0.4 per second;
+///              seizure guidance is to stay under 3 flashes per second)
+///   5 to 6 s   smooth fade into a dimmed screen
+///   6 s to end dimmed screen with a countdown, fading out over the last half second
+enum BreakTimeline {
+    static let pulseSeconds = 5.0
+    static let pulsePeriod = 2.5
+    static let blendSeconds = 1.0
+    static let fadeOutSeconds = 0.5
+    static let pulseLow = 0.06, pulseHigh = 0.32   // soft white overlay strength
+    static let dimLevel = 0.78                      // dark overlay strength
+}
+
+final class BreakView: NSView {
+    var elapsed: Double = 0
+    var total: Double = 15
 
     override func draw(_ dirtyRect: NSRect) {
-        (bright ? NSColor(calibratedWhite: 1.0, alpha: 0.92)
-                : NSColor(calibratedWhite: 0.0, alpha: 0.92)).setFill()
+        let T = BreakTimeline.self
+        let t = elapsed
+
+        // How "dimmed" we are: 0 during the pulse, 1 once fully dimmed.
+        let dim = min(1, max(0, (t - T.pulseSeconds) / T.blendSeconds))
+        // Gentle swell, starting from nothing (cosine wave).
+        let wave = (1 - cos(2 * Double.pi * min(t, T.pulseSeconds) / T.pulsePeriod)) / 2
+        let pulseAlpha = T.pulseLow + (T.pulseHigh - T.pulseLow) * wave
+        let fade = min(1, max(0, (total - t) / T.fadeOutSeconds))   // 1 until the last half second
+
+        // Soft white for the pulse, cross-fading into dark grey for the dim phase.
+        let white = 1 - dim * 0.92
+        let alpha = (pulseAlpha * (1 - dim) + T.dimLevel * dim) * fade
+        NSColor(calibratedWhite: white, alpha: alpha).setFill()
         bounds.fill()
 
-        let text = "Look away from the screen\nFocus on something far away for 20 seconds"
+        // Words: gentle reminder during the pulse, countdown when dimmed.
+        let textAlpha = (0.55 + 0.45 * dim) * fade
+        let textColor = dim > 0.5 ? NSColor(calibratedWhite: 1, alpha: textAlpha)
+                                  : NSColor(calibratedWhite: 0.1, alpha: textAlpha)
+        let shadow = NSShadow()
+        shadow.shadowBlurRadius = 8
+        shadow.shadowColor = dim > 0.5 ? NSColor(calibratedWhite: 0, alpha: 0.5)
+                                       : NSColor(calibratedWhite: 1, alpha: 0.8)
+
+        let small = max(22, bounds.height / 26)
+        var lines: [(String, CGFloat, NSFont.Weight)] = [("Time to rest your eyes", small * 1.3, .semibold)]
+        if t >= T.pulseSeconds {
+            let left = max(1, Int(ceil(total - t)))
+            lines = [("Look away from the screen", small * 1.2, .semibold),
+                     ("\(left)", small * 4, .light),
+                     ("Focus on something far away", small, .regular)]
+        }
+
         let style = NSMutableParagraphStyle()
         style.alignment = .center
-        let size = max(28, bounds.height / 18)
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: size, weight: .bold),
-            .foregroundColor: bright ? NSColor.black : NSColor.white,
-            .paragraphStyle: style,
-        ]
-        let str = NSAttributedString(string: text, attributes: attrs)
+        style.paragraphSpacing = small * 0.4
+        let str = NSMutableAttributedString()
+        for (i, (text, size, weight)) in lines.enumerated() {
+            str.append(NSAttributedString(string: text + (i < lines.count - 1 ? "\n" : ""), attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight),
+                .foregroundColor: textColor,
+                .paragraphStyle: style,
+                .shadow: shadow,
+            ]))
+        }
         let width = bounds.width * 0.9
         let box = str.boundingRect(with: NSSize(width: width, height: bounds.height),
                                    options: [.usesLineFragmentOrigin])
-        let rect = NSRect(x: (bounds.width - width) / 2,
-                          y: (bounds.height - box.height) / 2,
-                          width: width, height: box.height)
-        str.draw(with: rect, options: [.usesLineFragmentOrigin])
+        str.draw(with: NSRect(x: (bounds.width - width) / 2, y: (bounds.height - box.height) / 2,
+                              width: width, height: box.height),
+                 options: [.usesLineFragmentOrigin])
     }
 }
 
-final class FlashController {
+final class BreakController {
     private var windows: [NSWindow] = []
-    private var views: [FlashView] = []
+    private var views: [BreakView] = []
     private var timer: Timer?
-    private(set) var isFlashing = false
+    private(set) var isRunning = false
 
-    func flash(seconds: Double, steady: Bool, completion: @escaping () -> Void) {
-        guard !isFlashing else { return }
-        isFlashing = true
+    func start(seconds: Double, completion: @escaping () -> Void) {
+        guard !isRunning else { return }
+        isRunning = true
 
         for screen in NSScreen.screens {
             let w = NSWindow(contentRect: screen.frame, styleMask: .borderless,
@@ -85,31 +125,25 @@ final class FlashController {
             w.hasShadow = false
             w.backgroundColor = .clear
             w.isReleasedWhenClosed = false
-            let v = FlashView(frame: NSRect(origin: .zero, size: screen.frame.size))
+            let v = BreakView(frame: NSRect(origin: .zero, size: screen.frame.size))
+            v.total = seconds
             w.contentView = v
             w.orderFrontRegardless()
             windows.append(w)
             views.append(v)
         }
 
-        let start = Date()
-        var bright = true
-        // Toggle 4 times a second (2 full flashes per second): noticeable but
-        // below the 3+ flashes/second range linked to photosensitivity.
-        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        let begin = Date()
+        // 30 updates a second keeps the pulse and fades smooth.
+        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if Date().timeIntervalSince(start) >= seconds {
+            let elapsed = Date().timeIntervalSince(begin)
+            if elapsed >= seconds {
                 self.stop()
                 completion()
                 return
             }
-            if !steady {
-                bright.toggle()
-                self.views.forEach {
-                    $0.bright = bright
-                    $0.display()   // redraw right away instead of waiting for the next screen refresh
-                }
-            }
+            self.views.forEach { $0.elapsed = elapsed; $0.display() }
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -121,7 +155,7 @@ final class FlashController {
         windows.forEach { $0.orderOut(nil) }
         windows.removeAll()
         views.removeAll()
-        isFlashing = false
+        isRunning = false
     }
 }
 
@@ -129,7 +163,7 @@ final class FlashController {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
-    private let flasher = FlashController()
+    private let breaker = BreakController()
     private var ticker: Timer?
 
     private var nextBreak = Date()
@@ -139,7 +173,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let pauseItem = NSMenuItem(title: "Pause", action: #selector(togglePause), keyEquivalent: "p")
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-    private let steadyItem = NSMenuItem(title: "Gentle Mode (no flashing)", action: #selector(toggleSteady), keyEquivalent: "")
     private let intervalMenu = NSMenu()
     private let durationMenu = NSMenu()
 
@@ -173,9 +206,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tick()
 
         #if DEBUG
-        // Developer testing only (not in release builds): --flash-now
-        if CommandLine.arguments.contains("--flash-now") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.startFlash() }
+        // Developer testing only (not in release builds): --break-now
+        if CommandLine.arguments.contains("--break-now") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.startBreak() }
         }
         #endif
     }
@@ -191,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         pauseItem.target = self
         menu.addItem(pauseItem)
-        let now = NSMenuItem(title: "Flash Now (test)", action: #selector(flashNow), keyEquivalent: "f")
+        let now = NSMenuItem(title: "Take a Break Now", action: #selector(breakNow), keyEquivalent: "b")
         now.target = self
         menu.addItem(now)
         let reset = NSMenuItem(title: "Restart Countdown", action: #selector(restartFromMenu), keyEquivalent: "r")
@@ -208,17 +241,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         intervalParent.submenu = intervalMenu
         menu.addItem(intervalParent)
 
-        for s in [2, 3, 5, 10] {
+        for s in [15, 20, 30, 60] {
             let i = NSMenuItem(title: "\(s) seconds", action: #selector(pickDuration(_:)), keyEquivalent: "")
             i.target = self; i.tag = s
             durationMenu.addItem(i)
         }
-        let durationParent = NSMenuItem(title: "Flash For", action: nil, keyEquivalent: "")
+        let durationParent = NSMenuItem(title: "Break Length", action: nil, keyEquivalent: "")
         durationParent.submenu = durationMenu
         menu.addItem(durationParent)
 
-        steadyItem.target = self
-        menu.addItem(steadyItem)
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(.separator())
@@ -230,9 +261,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refreshMenu() {
         for i in intervalMenu.items { i.state = i.tag == Settings.intervalMinutes ? .on : .off }
-        for i in durationMenu.items { i.state = i.tag == Settings.flashSeconds ? .on : .off }
+        for i in durationMenu.items { i.state = i.tag == Settings.breakSeconds ? .on : .off }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        steadyItem.state = Settings.steady ? .on : .off
         pauseItem.title = pausedRemaining == nil ? "Pause" : "Resume"
         updateLabels()
     }
@@ -270,14 +300,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func tick() {
-        if pausedRemaining == nil && !away && !flasher.isFlashing && Date() >= nextBreak {
-            startFlash()
+        if pausedRemaining == nil && !away && !breaker.isRunning && Date() >= nextBreak {
+            startBreak()
         }
         updateLabels()
     }
 
-    private func startFlash() {
-        flasher.flash(seconds: Double(Settings.flashSeconds), steady: Settings.steady) { [weak self] in
+    private func startBreak() {
+        breaker.start(seconds: Double(Settings.breakSeconds)) { [weak self] in
             self?.restartCountdown()
             self?.updateLabels()
         }
@@ -295,7 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshMenu()
     }
 
-    @objc private func flashNow() { startFlash() }
+    @objc private func breakNow() { startBreak() }
 
     @objc private func restartFromMenu() { restartCountdown(); refreshMenu() }
 
@@ -306,12 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func pickDuration(_ sender: NSMenuItem) {
-        Settings.flashSeconds = sender.tag
-        refreshMenu()
-    }
-
-    @objc private func toggleSteady() {
-        Settings.steady.toggle()
+        Settings.breakSeconds = sender.tag
         refreshMenu()
     }
 
@@ -355,7 +380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-// Only one copy may run at a time (avoids two menu icons and double flashes).
+// Only one copy may run at a time (avoids two menu icons and double overlays).
 if let id = Bundle.main.bundleIdentifier,
    NSRunningApplication.runningApplications(withBundleIdentifier: id)
        .contains(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {
