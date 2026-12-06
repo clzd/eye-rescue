@@ -1,0 +1,30 @@
+# Builds Eye Rescue on GitHub's own Mac machines from the public source code,
+# so anyone can see exactly how each download was made.
+# Runs when a version tag like v1.1 is pushed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # only used to attach the build to the GitHub release
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ./build.sh
+      - name: Package
+        run: |
+          cd build
+          ditto -c -k --keepParent "Eye Rescue.app" EyeRescue.zip
+          shasum -a 256 EyeRescue.zip | tee EyeRescue.zip.sha256
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" build/EyeRescue.zip build/EyeRescue.zip.sha256 \
+            --title "Eye Rescue ${GITHUB_REF_NAME}" --generate-notes
