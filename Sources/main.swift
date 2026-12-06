@@ -30,10 +30,11 @@ enum Settings {
 // MARK: - The break overlay
 
 /// Timeline of one break:
+///   0 s        the rest countdown rises into view and stays for the whole break
 ///   0 to 5 s   the screen dims and brightens again, five times (one smooth
 ///              breath per second, below the 3-per-second seizure guideline)
-///   5 to 6 s   settles into a steady dim while the rest countdown rises into view
-///   6 s to end countdown, then a gentle fade back to normal
+///   5 to 6 s   settles into a steady dim
+///   6 s to end countdown continues, then a gentle fade back to normal
 /// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
     static let pulseSeconds = 5.0
@@ -67,17 +68,21 @@ final class BreakView: NSView {
         NSColor(calibratedWhite: 0, alpha: alpha).setFill()
         bounds.fill()
 
-        // Countdown only appears once the pulsing is done.
-        guard settled > 0 else { return }
-        let textAlpha = settled * endFade * visibility
+        // Countdown is on screen from the very start (quick fade-in).
+        let appear = min(1, t / 0.4)
+        let textAlpha = appear * endFade * visibility
         let small = max(20, bounds.height / 30)
-        let left = max(1, Int(ceil(total - max(t, T.pulseSeconds))))
+        let left = max(1, Int(ceil(total - t)))
         let lines: [(String, CGFloat, NSFont.Weight, Double)] = [
             ("Rest your eyes", small * 1.5, .semibold, 1.0),
             ("\(left)", small * 4.5, .ultraLight, 1.0),
             ("Look at something far away", small, .regular, 0.85),
             ("Move the mouse to skip", small * 0.75, .regular, 0.5),
         ]
+        let textShadow = NSShadow()
+        textShadow.shadowBlurRadius = 12
+        textShadow.shadowOffset = .zero
+        textShadow.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.7 * textAlpha)
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         style.paragraphSpacing = small * 0.5
@@ -87,13 +92,14 @@ final class BreakView: NSView {
                 .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight),
                 .foregroundColor: NSColor(calibratedWhite: 1, alpha: textAlpha * strength),
                 .paragraphStyle: style,
+                .shadow: textShadow,   // keeps the numbers readable over bright windows
             ]))
         }
         let width = bounds.width * 0.9
         let box = str.boundingRect(with: NSSize(width: width, height: bounds.height),
                                    options: [.usesLineFragmentOrigin])
         // The countdown glides up from below as it appears (ease-out).
-        let rise = 1 - pow(1 - settled, 3)
+        let rise = 1 - pow(1 - min(1, t / 0.6), 3)
         let offset = (1 - rise) * bounds.height * 0.25
         str.draw(with: NSRect(x: (bounds.width - width) / 2, y: (bounds.height - box.height) / 2 - offset,
                               width: width, height: box.height),
