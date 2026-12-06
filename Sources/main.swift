@@ -30,14 +30,14 @@ enum Settings {
 // MARK: - The break overlay
 
 /// Timeline of one break:
-///   0 to 5 s   the screen slowly dims and brightens again, twice (one smooth
-///              breath every 2.5 s, far below the 3-per-second seizure guideline)
-///   5 to 6 s   settles into a steady dim while a rest countdown fades in
+///   0 to 5 s   the screen dims and brightens again, five times (one smooth
+///              breath per second, below the 3-per-second seizure guideline)
+///   5 to 6 s   settles into a steady dim while the rest countdown rises into view
 ///   6 s to end countdown, then a gentle fade back to normal
 /// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
     static let pulseSeconds = 5.0
-    static let pulsePeriod = 2.5
+    static let pulsePeriod = 1.0
     static let pulseDeepest = 0.55       // darkest point of each breath
     static let settleSeconds = 1.0
     static let dimLevel = 0.75           // steady dim behind the countdown
@@ -92,7 +92,10 @@ final class BreakView: NSView {
         let width = bounds.width * 0.9
         let box = str.boundingRect(with: NSSize(width: width, height: bounds.height),
                                    options: [.usesLineFragmentOrigin])
-        str.draw(with: NSRect(x: (bounds.width - width) / 2, y: (bounds.height - box.height) / 2,
+        // The countdown glides up from below as it appears (ease-out).
+        let rise = 1 - pow(1 - settled, 3)
+        let offset = (1 - rise) * bounds.height * 0.25
+        str.draw(with: NSRect(x: (bounds.width - width) / 2, y: (bounds.height - box.height) / 2 - offset,
                               width: width, height: box.height),
                  options: [.usesLineFragmentOrigin])
     }
