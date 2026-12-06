@@ -30,13 +30,13 @@ enum Settings {
 // MARK: - The break overlay
 
 /// Timeline of one break (no flashing at all):
-///   0 to 0.5 s the screen eases into a dim (smooth ease-in-out) while the rest
+///   0 to 0.4 s the screen eases into a dim (smooth ease-in-out) while the rest
 ///              countdown rises into view
 ///   then       steady dim with the countdown
 ///   last 0.68 s eases back out to normal
 /// Moving the mouse at any point ends the break with a quick eased fade.
 enum BreakTimeline {
-    static let easeInSeconds = 0.5     // fade in
+    static let easeInSeconds = 0.4     // fade in
     static let easeOutSeconds = 0.68   // fade out
     static let dimLevel = 0.75           // steady dim behind the countdown
     static let quickFadeSeconds = 0.3    // when you move the mouse
@@ -68,7 +68,7 @@ final class BreakView: NSView {
         bounds.fill()
 
         // Countdown is on screen from the very start (quick fade-in).
-        let appear = easeInOut(t / 0.6)
+        let appear = easeInOut(t / 0.48)
         let textAlpha = appear * endFade * shown
         let small = max(20, bounds.height / 30)
         let left = max(1, Int(ceil(total - t)))
@@ -98,7 +98,7 @@ final class BreakView: NSView {
         let box = str.boundingRect(with: NSSize(width: width, height: bounds.height),
                                    options: [.usesLineFragmentOrigin])
         // The countdown glides up from below as it appears (ease-out).
-        let rise = 1 - pow(1 - min(1, t / 0.6), 3)
+        let rise = 1 - pow(1 - min(1, t / 0.48), 3)
         let offset = (1 - rise) * bounds.height * 0.25
         let textRect = NSRect(x: (bounds.width - width) / 2, y: (bounds.height - box.height) / 2 - offset,
                               width: width, height: box.height)
