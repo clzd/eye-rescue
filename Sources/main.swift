@@ -15,9 +15,9 @@ enum Settings {
         set { d.set(newValue, forKey: "intervalMinutes") }
     }
 
-    /// Whole break: 5 s gentle pulse + countdown for the rest.
+    /// Whole break: 5 s pulse + countdown, 20 s total (the "20-20-20" eye rule).
     static var breakSeconds: Int {
-        get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 15 }
+        get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 20 }
         set { d.set(newValue, forKey: "breakSeconds") }
     }
 
