@@ -1,6 +1,6 @@
 # Security
 
-Eye Rescue is deliberately tiny (one Swift file, about 350 lines) so anyone can read all of it.
+Eye Rescue is deliberately tiny (one Swift file of about 400 lines, using only Apple's built-in frameworks and no third-party code) so anyone can read all of it.
 
 ## What it can and can't do
 
@@ -11,6 +11,7 @@ Eye Rescue is deliberately tiny (one Swift file, about 350 lines) so anyone can 
 - **Needs no special macOS permissions** (no Accessibility, Screen Recording, or Full Disk Access). If anything ever asks for those in its name, don't allow it.
 - **Login item only with your consent.** It asks once on first launch, and you can turn it off from its menu or in System Settings → General → Login Items.
 - **Never blocks input.** The break overlay ignores the mouse and keyboard and disappears on its own.
+- **Mouse position only.** During a break it reads where the pointer is (to fade away when you move it). It never sees clicks or keystrokes, and this needs no permission.
 - **Hardened runtime** is enabled on every build.
 
 ## Downloads
