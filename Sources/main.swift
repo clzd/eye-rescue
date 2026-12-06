@@ -15,7 +15,7 @@ enum Settings {
         set { d.set(newValue, forKey: "intervalMinutes") }
     }
 
-    /// Whole break: 5 s pulse + countdown, 20 s total (the "20-20-20" eye rule).
+    /// Whole break: 3 s pulse + countdown, 20 s total (the "20-20-20" eye rule).
     static var breakSeconds: Int {
         get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 20 }
         set { d.set(newValue, forKey: "breakSeconds") }
@@ -31,13 +31,13 @@ enum Settings {
 
 /// Timeline of one break:
 ///   0 s        the rest countdown rises into view and stays for the whole break
-///   0 to 5 s   the screen quickly dims and brightens again, 2.5 times a second
+///   0 to 3 s   the screen quickly dims and brightens again, 2.5 times a second
 ///              (smooth, just under the 3-per-second seizure guideline)
-///   5 to 6 s   settles into a steady dim
-///   6 s to end countdown continues, then a gentle fade back to normal
+///   3 to 4 s   settles into a steady dim
+///   4 s to end countdown continues, then a gentle fade back to normal
 /// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
-    static let pulseSeconds = 5.0
+    static let pulseSeconds = 3.0
     static let pulsePeriod = 0.4   // 2.5 pulses per second, just under the 3-per-second limit
     static let pulseDeepest = 0.55       // darkest point of each breath
     static let settleSeconds = 1.0
