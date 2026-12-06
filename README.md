@@ -1,6 +1,6 @@
 # Eye Rescue 👁
 
-A tiny, free Mac menu bar app that reminds you to rest your eyes. Every 20 minutes it flashes your whole screen dark twice (every display, even over full-screen apps), and the third time it stays dim, with a 20-second rest countdown on screen from the start, so you stop and focus on something far away. Move the mouse and it fades away right away.
+A tiny, free Mac menu bar app that reminds you to rest your eyes. Every 20 minutes it smoothly dims your whole screen (every display, even over full-screen apps), with a 20-second rest countdown on screen from the start, so you stop and focus on something far away. Move the mouse and it fades away right away.
 
 It never blocks your mouse or keyboard, has no internet access, and collects nothing. See [SECURITY.md](SECURITY.md).
 
@@ -33,9 +33,9 @@ Look for the **eye icon with minutes left** (for example `👁 17m`) at the top 
 
 When you lock your screen or your Mac sleeps, the countdown starts over when you come back, since you were already away.
 
-**Seizure-aware.** The flashes only darken the screen (it never gets brighter than it already is), there are just 2 of them before it holds dim, and they run at 2.5 per second, under the three-per-second limit in accessibility guidelines.
+**No flashing.** The screen eases into a dim and eases back out, so it's comfortable for sensitive eyes and safe for people with photosensitivity.
 
-**Need to skip a break?** Just move the mouse. The countdown fades out in a quarter of a second and the next break is scheduled as usual. Eye Rescue only reads where the pointer is; it never sees clicks or typing and needs no special permission for this.
+**Need to skip a break?** Just move the mouse. The dim fades away in under a second and the next break is scheduled as usual. Eye Rescue only reads where the pointer is; it never sees clicks or typing and needs no special permission for this.
 
 **Can't see the eye icon?** A crowded menu bar can hide it. Check System Settings → Menu Bar, or quit a few other menu bar apps.
 

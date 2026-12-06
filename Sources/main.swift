@@ -15,7 +15,7 @@ enum Settings {
         set { d.set(newValue, forKey: "intervalMinutes") }
     }
 
-    /// Whole break: 2 quick flashes, then a held dim + countdown, 20 s total (the "20-20-20" eye rule).
+    /// Whole break: eased dim + countdown, 20 s total (the "20-20-20" eye rule).
     static var breakSeconds: Int {
         get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 20 }
         set { d.set(newValue, forKey: "breakSeconds") }
@@ -29,23 +29,25 @@ enum Settings {
 
 // MARK: - The break overlay
 
-/// Timeline of one break:
-///   0 s        the rest countdown rises into view and stays for the whole break
-///   0 to 0.8 s the screen flashes dark twice (2.5 per second, under the
-///              3-per-second seizure guideline)
-///   0.8 s      a 3rd flash goes dark and stays as a steady dim
-///   to the end countdown continues, then a gentle fade back to normal
-/// Moving the mouse at any point ends the break with a quick fade.
+/// Timeline of one break (no flashing at all):
+///   0 to 1.2 s the screen eases into a dim (smooth ease-in-out) while the rest
+///              countdown rises into view
+///   then       steady dim with the countdown
+///   last 1.2 s eases back out to normal
+/// Moving the mouse at any point ends the break with a quick eased fade.
 enum BreakTimeline {
-    static let pulseSeconds = 0.8   // 2 flashes; the 3rd goes dark and stays
-    static let pulsePeriod = 0.4   // one flash every 0.4 s (2.5 per second, under the 3-per-second limit)
-    static let pulseDeepest = 0.55       // darkest point of each breath
-    static let settleSeconds = 0.1   // snap into the dim like a 3rd flash that holds
+    static let easeInSeconds = 1.2
+    static let easeOutSeconds = 1.2
     static let dimLevel = 0.75           // steady dim behind the countdown
-    static let fadeOutSeconds = 0.6      // normal ending
-    static let quickFadeSeconds = 0.25   // when you move the mouse
+    static let quickFadeSeconds = 0.3    // when you move the mouse
     static let mouseGraceSeconds = 0.75  // ignore the mouse right at the start
     static let mouseThreshold = 12.0     // points the pointer must move
+}
+
+/// Smooth ease-in-out curve: 0 -> 1 with gentle start and finish.
+func easeInOut(_ x: Double) -> Double {
+    let v = min(1, max(0, x))
+    return v * v * (3 - 2 * v)
 }
 
 final class BreakView: NSView {
@@ -57,21 +59,17 @@ final class BreakView: NSView {
         let T = BreakTimeline.self
         let t = elapsed
 
-        // 0 while pulsing, rising to 1 as it settles into the steady dim.
-        let settled = min(1, max(0, (t - T.pulseSeconds) / T.settleSeconds))
-        // Three crisp dark flashes: dark for the first half of each period.
-        let phase = (t / T.pulsePeriod).truncatingRemainder(dividingBy: 1)
-        let breath = t < T.pulseSeconds && phase < 0.5 ? 1.0 : 0.0
-        let pulseDim = T.pulseDeepest * breath
-        let endFade = min(1, max(0, (total - t) / T.fadeOutSeconds))
-        let alpha = (pulseDim * (1 - settled) + T.dimLevel * settled) * endFade * visibility
+        let easeIn = easeInOut(t / T.easeInSeconds)
+        let endFade = easeInOut((total - t) / T.easeOutSeconds)
+        let shown = easeInOut(visibility)
+        let alpha = T.dimLevel * easeIn * endFade * shown
 
         NSColor(calibratedWhite: 0, alpha: alpha).setFill()
         bounds.fill()
 
         // Countdown is on screen from the very start (quick fade-in).
-        let appear = min(1, t / 0.4)
-        let textAlpha = appear * endFade * visibility
+        let appear = easeInOut(t / 0.6)
+        let textAlpha = appear * endFade * shown
         let small = max(20, bounds.height / 30)
         let left = max(1, Int(ceil(total - t)))
         let lines: [(String, CGFloat, NSFont.Weight, Double)] = [
@@ -104,13 +102,6 @@ final class BreakView: NSView {
         let offset = (1 - rise) * bounds.height * 0.25
         let textRect = NSRect(x: (bounds.width - width) / 2, y: (bounds.height - box.height) / 2 - offset,
                               width: width, height: box.height)
-        // Steady dark panel behind the words so they read the same on every pulse.
-        let used = str.boundingRect(with: textRect.size, options: [.usesLineFragmentOrigin])
-        let pad = small * 1.2
-        let panel = NSRect(x: bounds.midX - used.width / 2 - pad, y: textRect.minY - pad,
-                           width: used.width + pad * 2, height: textRect.height + pad * 2)
-        NSColor(calibratedWhite: 0.08, alpha: 0.85 * textAlpha).setFill()
-        NSBezierPath(roundedRect: panel, xRadius: small * 1.2, yRadius: small * 1.2).fill()
         str.draw(with: textRect, options: [.usesLineFragmentOrigin])
     }
 }
@@ -150,7 +141,7 @@ final class BreakController {
         let startMouse = NSEvent.mouseLocation   // read-only pointer position; needs no permission
         var skippedAt: Date? = nil
 
-        // 30 updates a second keeps the breathing and fades smooth.
+        // 30 updates a second keeps the fades smooth.
         let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             guard let self else { return }
             let now = Date()
