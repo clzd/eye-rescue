@@ -40,7 +40,7 @@ final class FlashView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         (bright ? NSColor(calibratedWhite: 1.0, alpha: 0.92)
-                : NSColor(calibratedRed: 0.05, green: 0.10, blue: 0.25, alpha: 0.85)).setFill()
+                : NSColor(calibratedWhite: 0.0, alpha: 0.92)).setFill()
         bounds.fill()
 
         let text = "Look away from the screen\nFocus on something far away for 20 seconds"
@@ -105,7 +105,10 @@ final class FlashController {
             }
             if !steady {
                 bright.toggle()
-                self.views.forEach { $0.bright = bright }
+                self.views.forEach {
+                    $0.bright = bright
+                    $0.display()   // redraw right away instead of waiting for the next screen refresh
+                }
             }
         }
         RunLoop.main.add(t, forMode: .common)
