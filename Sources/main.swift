@@ -15,7 +15,7 @@ enum Settings {
         set { d.set(newValue, forKey: "intervalMinutes") }
     }
 
-    /// Whole break: 3 quick flashes + countdown, 20 s total (the "20-20-20" eye rule).
+    /// Whole break: 2 quick flashes, then a held dim + countdown, 20 s total (the "20-20-20" eye rule).
     static var breakSeconds: Int {
         get { let v = d.integer(forKey: "breakSeconds"); return v > 0 ? v : 20 }
         set { d.set(newValue, forKey: "breakSeconds") }
@@ -31,16 +31,16 @@ enum Settings {
 
 /// Timeline of one break:
 ///   0 s        the rest countdown rises into view and stays for the whole break
-///   0 to 1.2 s the screen flashes dark 3 times (2.5 per second, under the
+///   0 to 0.8 s the screen flashes dark twice (2.5 per second, under the
 ///              3-per-second seizure guideline)
-///   then       fades into a steady dim
+///   0.8 s      a 3rd flash goes dark and stays as a steady dim
 ///   to the end countdown continues, then a gentle fade back to normal
 /// Moving the mouse at any point ends the break with a quick fade.
 enum BreakTimeline {
-    static let pulseSeconds = 1.2   // 3 flashes
+    static let pulseSeconds = 0.8   // 2 flashes; the 3rd goes dark and stays
     static let pulsePeriod = 0.4   // one flash every 0.4 s (2.5 per second, under the 3-per-second limit)
     static let pulseDeepest = 0.55       // darkest point of each breath
-    static let settleSeconds = 0.5
+    static let settleSeconds = 0.1   // snap into the dim like a 3rd flash that holds
     static let dimLevel = 0.75           // steady dim behind the countdown
     static let fadeOutSeconds = 0.6      // normal ending
     static let quickFadeSeconds = 0.25   // when you move the mouse
